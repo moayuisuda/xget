@@ -21,6 +21,7 @@ import {
   responseUnauthorized
 } from './protocols/docker.js';
 import { configureGitHeaders, isGitLFSRequest, isGitRequest } from './protocols/git.js';
+import { handRefAssetType } from './utils/handref.js';
 import { PerformanceMonitor, addPerformanceHeaders } from './utils/performance.js';
 import { addCorsHeaders, addSecurityHeaders, createErrorResponse } from './utils/security.js';
 import { getAllowedMethods, isDockerRequest, validateRequest } from './utils/validation.js';
@@ -576,7 +577,13 @@ async function handleRequest(request, env, ctx) {
                             : 'Authorization, Cookie'
                         );
                       } else {
-                        headers.set('Cache-Control', `public, max-age=${config.CACHE_DURATION}`);
+                        const assetType = handRefAssetType(url, response);
+                        if (assetType) {
+                          headers.set('Content-Type', assetType);
+                          headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+                        } else {
+                          headers.set('Cache-Control', `public, max-age=${config.CACHE_DURATION}`);
+                        }
                       }
 
                       headers.set('X-Content-Type-Options', 'nosniff');
