@@ -8,6 +8,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      production:
+        description: Publish only Cloudflare Pages to the production domain
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -23,10 +28,26 @@ jobs:
     if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
 
     steps:
+      - name: Checkout Pages build scripts
+        uses: actions/checkout@v6
+
       - name: Checkout pages branch
         uses: actions/checkout@v6
         with:
           ref: pages
+          path: pages
+
+      - name: Checkout published HandRef assets
+        uses: actions/checkout@v6
+        with:
+          repository: moayuisuda/handref-assets
+          ref: main
+          fetch-depth: 0
+          path: handref-assets
+          persist-credentials: false
+
+      - name: Serve pinned HandRef files outside Pages Functions
+        run: node scripts/handref-pages.mjs handref-assets pages/public
 
       - name: Ensure Cloudflare Pages project exists
         env:
@@ -60,4 +81,6 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy . --project-name=xget --branch=${{ github.ref_name }}
+          workingDirectory: pages
+          wranglerVersion: "4.69.0"
+          command: pages deploy public --project-name=xget --branch=${{ inputs.production && 'main' || github.ref_name }}
