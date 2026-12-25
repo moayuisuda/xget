@@ -28,26 +28,17 @@ jobs:
     if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
 
     steps:
-      - name: Checkout Pages build scripts
-        uses: actions/checkout@v6
-
-      - name: Checkout pages branch
+      - name: Checkout Xget
         uses: actions/checkout@v6
         with:
-          ref: pages
-          path: pages
-
-      - name: Checkout published HandRef assets
-        uses: actions/checkout@v6
-        with:
-          repository: moayuisuda/handref-assets
-          ref: main
-          fetch-depth: 0
-          path: handref-assets
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
 
-      - name: Serve pinned HandRef files outside Pages Functions
-        run: node scripts/handref-pages.mjs handref-assets pages/public
+      - name: Package the Pages adapter and proxy from the same revision
+        run: |
+          mkdir -p pages/public
+          cp -R adapters/pages/. pages/
+          cp -R src pages/
 
       - name: Ensure Cloudflare Pages project exists
         env:

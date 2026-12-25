@@ -21,7 +21,6 @@ import {
   responseUnauthorized
 } from './protocols/docker.js';
 import { configureGitHeaders, isGitLFSRequest, isGitRequest } from './protocols/git.js';
-import { handRefAssetType } from './utils/handref.js';
 import { PerformanceMonitor, addPerformanceHeaders } from './utils/performance.js';
 import { addCorsHeaders, addSecurityHeaders, createErrorResponse } from './utils/security.js';
 import { getAllowedMethods, isDockerRequest, validateRequest } from './utils/validation.js';
@@ -41,6 +40,18 @@ async function handleRequest(request, env, ctx) {
     // Create config with environment variable overrides
     const config = env ? createConfig(env) : CONFIG;
     const url = new URL(request.url);
+    // Retire the old HandRef CDN before either the proxy cache or GitHub can serve it.
+    if (url.pathname.startsWith('/gh/')) {
+      let path;
+      try {
+        path = decodeURIComponent(url.pathname);
+      } catch {
+        return createErrorResponse('Invalid path encoding', 400);
+      }
+      if (/^\/gh\/+moayuisuda\/+handref-assets(?:\.git)?(?:\/|$)/i.test(path)) {
+        return new Response('Gone', { status: 410, headers: { 'Cache-Control': 'no-store' } });
+      }
+    }
     const isDocker = isDockerRequest(request, url);
     const isCorsPreflight =
       request.method === 'OPTIONS' &&
@@ -577,13 +588,7 @@ async function handleRequest(request, env, ctx) {
                             : 'Authorization, Cookie'
                         );
                       } else {
-                        const assetType = handRefAssetType(url, response);
-                        if (assetType) {
-                          headers.set('Content-Type', assetType);
-                          headers.set('Cache-Control', 'public, max-age=31536000, immutable');
-                        } else {
-                          headers.set('Cache-Control', `public, max-age=${config.CACHE_DURATION}`);
-                        }
+                        headers.set('Cache-Control', `public, max-age=${config.CACHE_DURATION}`);
                       }
 
                       headers.set('X-Content-Type-Options', 'nosniff');

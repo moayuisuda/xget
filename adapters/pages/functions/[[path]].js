@@ -18,7 +18,7 @@
 
 
 
-import { handleRequest } from '../src/index.js';
+import worker from '../src/index.js';
 
 /**
  * Pages Function handler for all routes.
@@ -63,5 +63,5 @@ export async function onRequest(context) {
   };
 
   // Delegate to the main request handler
-  return handleRequest(request, env, ctx);
+  return worker.fetch(request, env, ctx);
 }
